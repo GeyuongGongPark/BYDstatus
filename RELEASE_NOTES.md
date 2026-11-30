@@ -1,3 +1,20 @@
+# v0.6.25 릴리즈 노트
+
+### 버그 수정
+
+#### [iOS] 백그라운드 폴링이 등록되지 않는 버그 수정
+- **원인**: `BGAppRefreshTask` 스케줄 등록이 `handleRefresh()` 내부에서만 호출되어, 앱 최초 설치 또는 iOS가 task를 취소한 이후 재등록이 이루어지지 않아 BGAppRefreshTask가 영구적으로 실행되지 않는 문제
+- **수정**: `startPolling()` 호출 시 `scheduleNextRefresh()`를 함께 실행하여 포그라운드 폴링 시작 때마다 BGAppRefreshTask 등록 보장
+
+#### [iOS] 주행·충전 세션의 배터리 소모 · 소비 전력 · 전비 미기록 수정
+- **원인**: 주행 중 BGAppRefreshTask가 한 번도 실행되지 않으면 중간 DataPoint가 없어 `lastDrivingPoint`가 세션 시작 DataPoint 하나뿐 → `endSoc = startSoc` → `energy = 0` → 전비 계산 불가
+- **수정**: 중간 DataPoint(세션 시작 1분 초과)가 없는 경우 세션 종료 시점의 `status.batteryPercentage`를 `endSoc`로 사용
+
+#### [iOS] 백그라운드·포그라운드 동시 실행 시 세션 중복 기록 방지 강화
+- `detector.process()` 직전에 포그라운드 폴링 타임스탬프를 한 번 더 확인하여, `fetchVehicleStatus` 대기 중 포그라운드로 복귀한 경우에도 중복 세션 기록 방지
+
+---
+
 # v0.6.24 릴리즈 노트
 
 ### 버그 수정
