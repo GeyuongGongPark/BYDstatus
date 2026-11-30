@@ -27,6 +27,8 @@ android {
 
         buildConfigField("String", "PUSH_API_KEY", "\"${localProps["PUSH_API_KEY"] ?: System.getenv("PUSH_API_KEY") ?: ""}\"")
         buildConfigField("String", "PUSH_SERVER_URL", "\"https://bydstatus-production.up.railway.app\"")
+        buildConfigField("String", "GITHUB_TOKEN", "\"${localProps["GH_API_TOKEN"] ?: System.getenv("GH_API_TOKEN") ?: ""}\"")
+
     }
 
     signingConfigs {
