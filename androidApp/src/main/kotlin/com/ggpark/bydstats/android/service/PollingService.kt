@@ -41,8 +41,9 @@ private object Keys {
     val ENCRY_TOKEN      = stringPreferencesKey("encry_token")
     val RATE_PLAN_ID     = stringPreferencesKey("rate_plan_id")
     val CUSTOM_RATE      = stringPreferencesKey("custom_rate")
-    val BATTERY_CAPACITY = stringPreferencesKey("battery_capacity")
-    val POLLING_INTERVAL = stringPreferencesKey("polling_interval")
+    val BATTERY_CAPACITY  = stringPreferencesKey("battery_capacity")
+    val POLLING_INTERVAL  = stringPreferencesKey("polling_interval")
+    val IS_GUEST_ACCOUNT  = stringPreferencesKey("is_guest_account")
 }
 
 class PollingService : Service() {
@@ -148,6 +149,7 @@ class PollingService : Service() {
             val userId      = prefs[Keys.USER_ID]   ?: ""
             val signToken   = prefs[Keys.SIGN_TOKEN] ?: ""
             val encryToken  = prefs[Keys.ENCRY_TOKEN] ?: ""
+            val isGuest     = prefs[Keys.IS_GUEST_ACCOUNT]?.toBooleanStrictOrNull() ?: false
             val ratePlanId  = prefs[Keys.RATE_PLAN_ID] ?: "kepco_low"
             val customRate  = prefs[Keys.CUSTOM_RATE]?.toDoubleOrNull() ?: 180.0
             val capacity    = prefs[Keys.BATTERY_CAPACITY]?.toDoubleOrNull() ?: 60.48
@@ -163,7 +165,7 @@ class PollingService : Service() {
             val apiClient = BydApiClient(config, tableData, httpClient).also { client ->
                 client.setCredentials(username, password)
                 if (userId.isNotEmpty() && signToken.isNotEmpty()) {
-                    client.restoreSession(userId, signToken, encryToken)
+                    client.restoreSession(userId, signToken, encryToken, isGuest)
                 }
                 client.onSessionUpdated = { uid, sign, encry ->
                     scope.launch {
