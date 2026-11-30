@@ -151,6 +151,11 @@
 - 수정: `doPoll()` 첫 줄에 `guard !isPolling else { return }` 추가 — `isPolling = true` **이전**에 위치해야 한다.
 - `isPolling`이 @Observable 프로퍼티이므로 MainActor에서 안전하게 체크 가능.
 
+## iOS 버그 수정 시 Android(AppViewModel)도 반드시 함께 확인할 것
+- shared 모듈(BydApiClient 등)만 보고 "공통 수정됐다"고 넘어가면, AppViewModel에서 해당 메서드를 호출하는 쪽이 누락된다.
+- 실제 사례: iOS `isGuestAccount` 영속 저장 버그(v0.6.20~v0.6.24)를 수정할 때 `BydApiClient.restoreSession()`에 파라미터를 추가했지만 `AppViewModel.restoreSession()` 호출부에 `isGuestAccount` 전달 및 DataStore 저장/복원을 추가하지 않아 AOS에서 동일 버그 지속.
+- 체크리스트: iOS 수정 완료 후 "Android 호출부도 같은 변경을 했는가?" 반드시 확인.
+
 ## 앱 코드와 CI(release.yml)는 항상 함께 업데이트할 것
 - 새 환경변수(BuildConfig 필드, Info.plist 키 등)를 앱에 추가할 때 `.github/workflows/release.yml`에도 해당 secret 주입을 반드시 같은 커밋에 추가해야 한다.
 - 누락되면 CI 빌드 APK에 빈 값이 들어가 조용히 실패함 — 사용자도, 서버도 오류를 인식하지 못함.
