@@ -179,6 +179,9 @@ final class AppState {
         // 이미 폴링 중이면 중복 시작 방지 (앱 foreground 복귀 시 재호출 대응)
         guard pollingTask == nil else { return }
 
+        // 포그라운드 폴링 시작 시 BGAppRefreshTask도 함께 스케줄링 (최초 등록 보장)
+        BackgroundTaskManager.scheduleNextRefresh()
+
         // SessionDetector는 세션 컨텍스트 유지를 위해 재사용
         if sessionDetector == nil {
             sessionDetector = SessionDetector(modelContext: modelContext,
