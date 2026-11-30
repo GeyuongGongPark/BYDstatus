@@ -1,3 +1,13 @@
+# v0.6.26 릴리즈 노트
+
+### 버그 수정
+
+#### [Android] 앱 재시작 후 서비스 오류 1001 반복 발생 수정
+- **원인**: `PollingService`가 `BydApiClient`를 별도 생성 시 `restoreSession()` 호출에 `isGuestAccount`를 전달하지 않아 항상 `false` → `userType` 없이 차량 API 호출 → `code=1001`
+- **수정**: DataStore에서 `is_guest_account` 값을 읽어 `restoreSession()`에 전달. iOS `BackgroundTaskManager`의 v0.6.24 수정과 동일한 패턴
+
+---
+
 # v0.6.25 릴리즈 노트
 
 ### 버그 수정
