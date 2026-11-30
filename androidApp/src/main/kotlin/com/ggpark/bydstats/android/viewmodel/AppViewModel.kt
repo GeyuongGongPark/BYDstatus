@@ -50,8 +50,9 @@ private object PrefKeys {
     val ENCRY_TOKEN      = stringPreferencesKey("encry_token")
     val RATE_PLAN_ID     = stringPreferencesKey("rate_plan_id")
     val CUSTOM_RATE      = stringPreferencesKey("custom_rate")
-    val LAST_UPDATE_CHECK = stringPreferencesKey("last_update_check")
-    val SKIPPED_UPDATE    = stringPreferencesKey("skipped_update_version")
+    val LAST_UPDATE_CHECK  = stringPreferencesKey("last_update_check")
+    val SKIPPED_UPDATE     = stringPreferencesKey("skipped_update_version")
+    val IS_GUEST_ACCOUNT   = stringPreferencesKey("is_guest_account")
 }
 
 data class AppSettings(
@@ -156,11 +157,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         initApiClient(s)
-        val userId     = prefs[PrefKeys.USER_ID] ?: ""
-        val signToken  = prefs[PrefKeys.SIGN_TOKEN] ?: ""
-        val encryToken = prefs[PrefKeys.ENCRY_TOKEN] ?: ""
+        val userId       = prefs[PrefKeys.USER_ID] ?: ""
+        val signToken    = prefs[PrefKeys.SIGN_TOKEN] ?: ""
+        val encryToken   = prefs[PrefKeys.ENCRY_TOKEN] ?: ""
+        val isGuest      = prefs[PrefKeys.IS_GUEST_ACCOUNT]?.toBooleanStrictOrNull() ?: false
         if (userId.isNotEmpty() && signToken.isNotEmpty()) {
-            apiClient?.restoreSession(userId, signToken, encryToken)
+            apiClient?.restoreSession(userId, signToken, encryToken, isGuest)
         }
 
         _uiState.value = AppUiState(isLoading = false, isLoggedIn = true)
@@ -207,6 +209,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 apiClient!!.login(username, password)
                 val vehicles = apiClient!!.fetchVehicleList()
+                saveSetting(PrefKeys.IS_GUEST_ACCOUNT, apiClient!!.isGuestAccount.toString())
                 val vin = vehicles.firstOrNull()?.vin ?: ""
                 if (vin.isNotEmpty()) saveSetting(PrefKeys.VIN, vin)
                 updateSettings { it.copy(vin = vin) }

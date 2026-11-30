@@ -123,10 +123,11 @@ class BydApiClient(
         if (username.isNotEmpty()) accountImeiMD5 = CryptoUtils.md5Hex(username)
     }
 
-    fun restoreSession(userId: String, signToken: String, encryToken: String) {
+    fun restoreSession(userId: String, signToken: String, encryToken: String, isGuestAccount: Boolean = false) {
         this.userId = userId
         this.signToken = signToken
         this.encryToken = encryToken
+        this.isGuestAccount = isGuestAccount
     }
 
     // MARK: - JSON Helpers
