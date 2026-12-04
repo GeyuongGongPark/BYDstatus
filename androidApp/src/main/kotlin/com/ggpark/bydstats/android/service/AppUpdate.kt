@@ -106,9 +106,7 @@ object AppUpdate {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             setRequestProperty("User-Agent", USER_AGENT)
-            if (BuildConfig.GITHUB_TOKEN.isNotEmpty()) {
-                setRequestProperty("Authorization", "Bearer ${BuildConfig.GITHUB_TOKEN}")
-            }
+            // browser_download_url은 CDN으로 리다이렉트 — Authorization 헤더 미포함
             instanceFollowRedirects = true
             connectTimeout = 15_000
             readTimeout = 60_000
