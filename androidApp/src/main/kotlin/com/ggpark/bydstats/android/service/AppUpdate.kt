@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import com.ggpark.bydstats.android.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -47,6 +48,9 @@ object AppUpdate {
             requestMethod = "GET"
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("User-Agent", USER_AGENT)
+            if (BuildConfig.GITHUB_TOKEN.isNotEmpty()) {
+                setRequestProperty("Authorization", "Bearer ${BuildConfig.GITHUB_TOKEN}")
+            }
             connectTimeout = 10_000
             readTimeout = 15_000
         }
@@ -75,10 +79,21 @@ object AppUpdate {
             }
         }
         if (apkUrl.isNullOrEmpty()) return null
+        val rawNotes = obj.optString("body", "").trim()
+        val cleanNotes = rawNotes
+            .lines()
+            .filter { it.isNotBlank() }
+            .joinToString("\n") { line ->
+                line.trimStart('#', ' ')
+                    .replace(Regex("\\*\\*(.*?)\\*\\*"), "$1")
+                    .replace(Regex("`(.*?)`"), "$1")
+                    .trimStart()
+            }
+            .trim()
         return AppRelease(
             version = version,
             apkUrl = apkUrl,
-            notes = obj.optString("body", "").trim(),
+            notes = cleanNotes,
         )
     }
 
@@ -91,6 +106,9 @@ object AppUpdate {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             setRequestProperty("User-Agent", USER_AGENT)
+            if (BuildConfig.GITHUB_TOKEN.isNotEmpty()) {
+                setRequestProperty("Authorization", "Bearer ${BuildConfig.GITHUB_TOKEN}")
+            }
             instanceFollowRedirects = true
             connectTimeout = 15_000
             readTimeout = 60_000
@@ -135,13 +153,18 @@ object AppUpdate {
         context.startActivity(intent)
     }
 
-    fun installApk(context: Context, apk: File) {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            clipData = ClipData.newRawUri("", uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun installApk(context: Context, apk: File): Boolean {
+        return try {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                clipData = ClipData.newRawUri("", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            false
         }
-        context.startActivity(intent)
     }
 }

@@ -16,6 +16,10 @@ enum BackgroundTaskManager {
     static func handleRefresh(modelContainer: ModelContainer) async {
         scheduleNextRefresh()
 
+        // FG 폴링이 최근 10분 이내면 BG 폴링 전체 skip — API 2중 호출 및 세션 중복 방지
+        let lastFg = UserDefaults.standard.object(forKey: "lastForegroundPollDate") as? Date
+        if let lastFg, Date().timeIntervalSince(lastFg) < 10 * 60 { return }
+
         guard let region     = KeychainHelper.load(forKey: "byd.region"),
               let userId     = KeychainHelper.load(forKey: "byd.userId"),
               let signToken  = KeychainHelper.load(forKey: "byd.signToken"),

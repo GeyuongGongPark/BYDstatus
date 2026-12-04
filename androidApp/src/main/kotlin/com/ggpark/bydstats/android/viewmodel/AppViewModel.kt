@@ -287,8 +287,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 AppUpdate.downloadApk(release.apkUrl, dest) { p ->
                     _updateState.update { it.copy(progress = p) }
                 }
-                _updateState.update { it.copy(downloading = false, showDialog = false) }
-                AppUpdate.installApk(context, dest)
+                val installed = AppUpdate.installApk(context, dest)
+                _updateState.update { it.copy(downloading = false, showDialog = !installed) }
+                if (!installed) _updateState.update { it.copy(error = "설치 실패: GitHub 릴리즈 페이지에서 직접 APK를 받아 설치해 주세요.") }
             } catch (e: Exception) {
                 _updateState.update {
                     it.copy(downloading = false, error = e.message ?: "다운로드 실패")
