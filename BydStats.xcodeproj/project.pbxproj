@@ -12,7 +12,6 @@
 		16447B36012F710AB286B64E /* LogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93B6DC82184B73DB89850581 /* LogView.swift */; };
 		208F4E2D120B873C14543110 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1990F1E772C2BBD6CF01F33C /* Assets.xcassets */; };
 		3616E564342AA6231D532E88 /* SessionDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCC034E754C027617E4576C9 /* SessionDetector.swift */; };
-		718BACFD7FDD4D59AF8C7192 /* DataExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F6B8A9D2AAC49C19C00107C /* DataExporter.swift */; };
 		3C652F7733AC00389C9337A3 /* CryptoUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48AE185E2151EDE05B586C51 /* CryptoUtils.swift */; };
 		3D77981F6B6F7728562F8B86 /* VehicleStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D5EDF879787470F3D9CC43C /* VehicleStatus.swift */; };
 		451D3F1F7662F6941E2AD22F /* DataPoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20EA78FF1C786628B2798904 /* DataPoint.swift */; };
@@ -20,6 +19,7 @@
 		640B3541C8B12CC9321186F8 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 678DCBC896CF337E6B355C61 /* DashboardView.swift */; };
 		660E602DDCDBA34697C0F31D /* LogManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F35B4C9FE85831AFCEFF81A /* LogManager.swift */; };
 		6614C803145731FD9787DF40 /* ChargingSessionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26054D2FBC8FCC5F9F74267F /* ChargingSessionsView.swift */; };
+		718BACFD7FDD4D59AF8C7192 /* DataExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F6B8A9D2AAC49C19C00107C /* DataExporter.swift */; };
 		83A73F63946EF43788ADB5E6 /* BydLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6653347E41F53E5CB796D88A /* BydLiveActivityWidget.swift */; };
 		86C8D3D45A0A0AAF166B2995 /* BydStatsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F06B305251905D6603FA9E63 /* BydStatsApp.swift */; };
 		9136A848A8E4299DFF1C4D4C /* BackgroundTasks.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 04788C17EDAEA6AB900D4CD7 /* BackgroundTasks.framework */; };
@@ -73,13 +73,13 @@
 		04788C17EDAEA6AB900D4CD7 /* BackgroundTasks.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; path = BackgroundTasks.framework; sourceTree = "<group>"; };
 		059DFA08AD29A0C22AE31C92 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		0F4DE63D18E7644C243C48B7 /* BydStatsWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BydStatsWidget.swift; sourceTree = "<group>"; };
+		0F6B8A9D2AAC49C19C00107C /* DataExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataExporter.swift; sourceTree = "<group>"; };
 		13A9ED1EF72A76C8DE01668C /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.xcconfig; sourceTree = "<group>"; };
 		1990F1E772C2BBD6CF01F33C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		20EA78FF1C786628B2798904 /* DataPoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataPoint.swift; sourceTree = "<group>"; };
 		26054D2FBC8FCC5F9F74267F /* ChargingSessionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChargingSessionsView.swift; sourceTree = "<group>"; };
 		36251AF800585C0A27374429 /* WidgetDataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetDataStore.swift; sourceTree = "<group>"; };
 		3F35B4C9FE85831AFCEFF81A /* LogManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogManager.swift; sourceTree = "<group>"; };
-		0F6B8A9D2AAC49C19C00107C /* DataExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataExporter.swift; sourceTree = "<group>"; };
 		48AE185E2151EDE05B586C51 /* CryptoUtils.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CryptoUtils.swift; sourceTree = "<group>"; };
 		5230D93792F5A73C41BE5132 /* BydStatsWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BydStatsWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		585EE410D55F691D52EE00AD /* BydStats.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BydStats.app; sourceTree = BUILT_PRODUCTS_DIR; };

@@ -13,7 +13,7 @@ struct LogEntry: Identifiable, Sendable {
     }()
 
     var formatted: String {
-        "[\(Self.formatter.string(from: timestamp))] [\(Self.tag)] \(message)"
+        "[\(Self.formatter.string(from: timestamp))] [\(tag)] \(message)"
     }
 }
 
