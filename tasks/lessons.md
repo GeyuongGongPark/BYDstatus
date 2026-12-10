@@ -161,3 +161,10 @@
 - 누락되면 CI 빌드 APK에 빈 값이 들어가 조용히 실패함 — 사용자도, 서버도 오류를 인식하지 못함.
 - 실제 사례: `PushRegistrar.kt` 추가 시 `PUSH_API_KEY`를 `release.yml`에 누락 → 모든 CI 빌드 APK의 토큰 등록이 8월부터 전부 실패.
 - todo.md 체크리스트에 항상 포함: `[ ] release.yml에 관련 secret 추가`
+
+## 세션 "시작" 판단은 인스턴스 메모리가 아니라 저장소를 기준으로 할 것
+- iOS는 SessionDetector 인스턴스가 여러 개 생긴다: 포그라운드 폴링(AppState), BGAppRefreshTask, silent push(AppDelegate → BackgroundTaskManager).
+- 각 인스턴스가 `activeDrivingSession`을 따로 들고 있어서, 늦게 만들어진 인스턴스는 이미 저장된 열린 세션을 모른 채 새 세션을 또 만들었다.
+- 로그 증거(제보 #25, v0.6.25): `06:53:21.972 driving session started` / `06:53:23.150 driving session started` — 1.2초 간격 두 번. 이후 두 세션이 각각 종료되어 같은 주행이 2건(각 25.0km)으로 기록됨.
+- `lastForegroundPollDate` 10분 가드로는 못 막는다. 앱 콜드 스타트처럼 FG/BG가 동시에 시작할 때는 둘 다 가드를 통과한다(BG가 검사한 시점엔 FG가 아직 기록을 안 남김).
+- 수정: 시작 판단 시 (1) 저장소에서 `endTime == nil`인 세션을 먼저 찾아 이어받고, (2) "확인 → 생성 → 저장" 구간을 프로세스 공용 락으로 직렬화하고, (3) 새 세션은 즉시 `save()`.
