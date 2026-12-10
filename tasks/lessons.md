@@ -1,5 +1,10 @@
 # 교훈
 
+## iOS 실기기 설치는 반드시 `xcrun devicectl`을 사용할 것
+- `xcodebuild build install`의 `install` 액션은 로컬 파일시스템 경로에 설치하는 것이지 실기기에 올리지 않는다.
+- 실기기 설치는 `xcrun devicectl device install app --device <UDID> <앱.app 경로>` 로 해야 한다.
+- 빌드 결과물 경로: `~/Library/Developer/Xcode/DerivedData/<앱>-*/Build/Products/Debug-iphoneos/<앱>.app`
+
 ## 충전 세션은 전력(gl)만으로 판정하지 말 것
 - 야간 완속은 차량이 잠기면 `gl=0`이어도 SOC가 오른다. `isCharging = gl > 0`이면 폴링이 살아 있어도 세션이 안 열린다.
 - 충전 여부 공식 신호(`chargingState`)가 있으면 폴링에 넣고, 없거나 실패할 때만 SOC 변화를 보조로 쓴다.
