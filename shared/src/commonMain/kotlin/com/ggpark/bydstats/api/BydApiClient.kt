@@ -68,9 +68,13 @@ sealed class BydError : Exception() {
     object SessionExpired : BydError()
     object InvalidResponse : BydError()
     object ControlTimeout : BydError()
-    data class ServerError(val msg: String, val code: String) : BydError()
+    // endpoint: 서버가 거부한 API 경로. 어느 호출이 실패했는지 로그에서 구분하기 위해 남긴다.
+    data class ServerError(val msg: String, val code: String, val endpoint: String? = null) : BydError()
     data class NetworkError(val rootCause: Throwable) : BydError()
 }
+
+private const val LOGIN_ENDPOINT = "/app/account/login"
+private const val REALTIME_REQUEST_ENDPOINT = "/vehicleInfo/vehicle/vehicleRealTimeRequest"
 
 class BydApiClient(
     private val config: BydConfig,
@@ -253,7 +257,7 @@ class BydApiClient(
                 return silentReLogin(retryEndpoint, retryInnerMap, retryVin)
             }
             val msg = outerResp["message"]?.jsonPrimitive?.content ?: "Unknown"
-            throw BydError.ServerError(msg, resCode)
+            throw BydError.ServerError(msg, resCode, endpoint)
         }
 
         val respondData = outerResp["respondData"]?.jsonPrimitive?.content ?: ""
@@ -366,7 +370,7 @@ class BydApiClient(
         val encodedRequest = codec.encodeEnvelope(finalOuterJson)
         val bodyPayload = "{\"request\":\"${encodedRequest.replace("\"", "\\\"")}\"}"
 
-        val response = client.post("${config.baseURL}/app/account/login") {
+        val response = client.post("${config.baseURL}$LOGIN_ENDPOINT") {
             contentType(ContentType.Application.Json)
             headers {
                 append("Accept-Encoding", "identity")
@@ -387,7 +391,7 @@ class BydApiClient(
         val resCode = outerResp["code"]?.jsonPrimitive?.content ?: "0"
         if (resCode != "0") {
             val msg = outerResp["message"]?.jsonPrimitive?.content ?: "Login failed"
-            throw BydError.ServerError(msg, resCode)
+            throw BydError.ServerError(msg, resCode, LOGIN_ENDPOINT)
         }
 
         val respondData = outerResp["respondData"]?.jsonPrimitive?.content ?: throw BydError.InvalidResponse
@@ -437,9 +441,9 @@ class BydApiClient(
         inner.add("energyType" to "0")
         inner.add("tboxVersion" to "3")
 
-        val triggerResult = postTokenSecure("/vehicleInfo/vehicle/vehicleRealTimeRequest", inner, vin)
+        val triggerResult = postTokenSecure(REALTIME_REQUEST_ENDPOINT, inner, vin)
         val serial = triggerResult["requestSerial"]?.jsonPrimitive?.content
-            ?: throw BydError.ServerError("차량 tbox 응답 없음", "1008")
+            ?: throw BydError.ServerError("차량 tbox 응답 없음", "1008", REALTIME_REQUEST_ENDPOINT)
 
         delay(1500)
 
