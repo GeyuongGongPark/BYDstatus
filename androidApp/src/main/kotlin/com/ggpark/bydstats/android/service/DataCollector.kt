@@ -15,6 +15,7 @@ import java.net.UnknownHostException
 import java.util.concurrent.atomic.AtomicBoolean
 
 private const val TAG = "DataCollector"
+private const val FAILURE_LOG_EVERY = 10
 
 class DataCollector(
     private val apiClient: BydApiClient,
@@ -36,6 +37,11 @@ class DataCollector(
 
     private var socZeroCount = 0
     private val isPolling = AtomicBoolean(false)
+
+    /** 직전 폴링 실패 종류 — 다음 폴링 간격을 정한다. 성공하면 null. */
+    private var lastFailure: PollRetryPolicy.Failure? = null
+    /** 같은 실패가 연속으로 몇 번 났는지 (로그 스로틀용) */
+    private var failureCount = 0
 
     private var vin: String? = null
 
@@ -61,10 +67,7 @@ class DataCollector(
         pollingJob?.cancel()
         pollingJob = scope.launch {
             doPoll()
-            val interval = if (_error.value != null) {
-                // 네트워크 에러(Doze 등) 시 30초 후 재시도
-                30_000L
-            } else {
+            val normalInterval = run {
                 val status = _currentStatus.value
                 when {
                     status?.isDriving == true  -> 60_000L
@@ -72,9 +75,29 @@ class DataCollector(
                     else                        -> getParkingIntervalMs()
                 }
             }
-            delay(interval)
+            // 네트워크성 장애만 30초 후 재시도, 서버 거부(1008 등)는 정상 간격 유지
+            delay(PollRetryPolicy.delayMs(lastFailure, normalInterval))
             if (isActive) scheduleNextPoll()
         }
+    }
+
+    /**
+     * 실패를 기록하고 다음 폴링 간격을 결정한다.
+     * 같은 실패가 반복되면 로그는 1회차와 10회마다만 남긴다 — 30초마다 쌓이는 동일 오류가
+     * 로그(256KB 보관)를 한 줄로 채워 제보 로그를 쓸모없게 만들던 문제를 막는다.
+     */
+    private fun recordFailure(failure: PollRetryPolicy.Failure, message: String) {
+        lastFailure = failure
+        failureCount += 1
+        if (failureCount == 1 || failureCount % FAILURE_LOG_EVERY == 0) {
+            val suffix = if (failureCount > 1) " (연속 ${failureCount}회)" else ""
+            AppLogger.log(message + suffix, TAG)
+        }
+    }
+
+    private fun clearFailure() {
+        lastFailure = null
+        failureCount = 0
     }
 
     private suspend fun doPoll() {
@@ -87,6 +110,7 @@ class DataCollector(
             if (status.batteryPercentage == 0) {
                 Log.d(TAG, "poll skip: soc=0")
                 AppLogger.log("poll skip: soc=0", TAG)
+                lastFailure = PollRetryPolicy.Failure.DATA_NOT_READY
                 socZeroCount++
                 if (socZeroCount >= 3) {
                     _error.value = "차량이 응답하지 않습니다. 절전 모드이거나 통신 상태가 좋지 않을 수 있습니다."
@@ -144,26 +168,34 @@ class DataCollector(
 
             _currentStatus.value = status
             _error.value = null
+            clearFailure()
             detector?.process(status, System.currentTimeMillis(), gpsDistanceKm)
 
         } catch (e: BydError.ControlTimeout) {
             Log.w(TAG, "차량 응답 시간 초과")
-            AppLogger.log("poll error: ControlTimeout", TAG)
+            recordFailure(PollRetryPolicy.Failure.CONTROL_TIMEOUT, "poll error: ControlTimeout")
             _error.value = "차량이 응답하지 않습니다 (절전 모드일 수 있음)"
         } catch (e: BydError.ServerError) {
             Log.w(TAG, "서버 오류 ${e.code}: ${e.msg}")
-            AppLogger.log("poll error: ServerError code=${e.code} msg=${e.msg}", TAG)
+            val endpoint = e.endpoint?.let { " endpoint=$it" }.orEmpty()
+            recordFailure(
+                PollRetryPolicy.Failure.SERVER,
+                "poll error: ServerError code=${e.code} msg=${e.msg}$endpoint",
+            )
             _error.value = when (e.code) {
                 "1008" -> "차량이 응답하지 않습니다 (절전 모드일 수 있음)"
                 else   -> "서버 오류: ${e.msg}"
             }
         } catch (e: UnknownHostException) {
             Log.w(TAG, "DNS 조회 실패: ${e.message}")
-            AppLogger.log("poll error: DNS 실패 ${e.message}", TAG)
+            recordFailure(PollRetryPolicy.Failure.NETWORK, "poll error: DNS 실패 ${e.message}")
             _error.value = "네트워크 오류: 서버에 연결할 수 없습니다"
         } catch (e: Exception) {
             Log.e(TAG, "폴링 실패: ${e.message}")
-            AppLogger.log("poll error: ${e::class.simpleName} ${e.message}", TAG)
+            recordFailure(
+                PollRetryPolicy.failureOf(e),
+                "poll error: ${e::class.simpleName} ${e.message}",
+            )
             _error.value = "오류: ${e.message ?: "알 수 없는 오류"}"
         } finally {
             isPolling.set(false)
