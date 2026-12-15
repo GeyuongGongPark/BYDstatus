@@ -47,6 +47,11 @@ function sendOne(token, jwtToken, sandbox) {
       'content-length': Buffer.byteLength(body),
     });
 
+    req.on('error', (err) => {
+      client.destroy();
+      resolve({ ok: false, reason: err.message });
+    });
+
     let status;
     req.on('response', (headers) => { status = headers[':status']; });
 
