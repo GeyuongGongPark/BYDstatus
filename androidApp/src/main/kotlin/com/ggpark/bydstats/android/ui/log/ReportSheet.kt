@@ -52,12 +52,8 @@ fun ReportSheet(
     var titleMissing by remember { mutableStateOf(false) }
     var carMissing by remember { mutableStateOf(false) }
 
-    val recentLogs = remember {
-        AppLogger.entries.value.takeLast(80).joinToString("\n") { it.formatted }
-    }
-
     LaunchedEffect(Unit) {
-        body = "앱 버전: $appVersion\n플랫폼: Android\n\n--- 최근 로그 ---\n$recentLogs"
+        body = "앱 버전: $appVersion\n플랫폼: Android\n\n"
     }
 
     fun fail(message: String) {
