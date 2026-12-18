@@ -18,9 +18,10 @@ data class LogEntry(
     val timestamp: Long = System.currentTimeMillis(),
     val tag: String,
     val message: String,
+    val rawLine: String? = null,
 ) {
     private val fmt = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.getDefault())
-    val formatted: String get() = "[${fmt.format(Date(timestamp))}] [$tag] $message"
+    val formatted: String get() = rawLine ?: "[${fmt.format(Date(timestamp))}] [$tag] $message"
 }
 
 object AppLogger {
@@ -48,7 +49,18 @@ object AppLogger {
 
     fun init(context: Context) {
         if (writer != null) return
-        writer = LogFileWriter(File(context.filesDir, LOG_FILE_NAME))
+        val file = File(context.filesDir, LOG_FILE_NAME)
+        writer = LogFileWriter(file)
+        // 크래시 후 재시작 시 파일에서 이전 로그 복원
+        val tail = writer?.readTail()
+        if (tail != null) {
+            val saved = String(tail.bytes, Charsets.UTF_8)
+                .lines()
+                .filter { it.isNotBlank() }
+                .takeLast(MAX_ENTRIES)
+                .map { LogEntry(tag = "", message = "", rawLine = it) }
+            if (saved.isNotEmpty()) _entries.value = saved
+        }
     }
 
     fun log(message: String, tag: String = "App") {
