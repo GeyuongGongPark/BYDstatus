@@ -6,8 +6,11 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -84,9 +87,14 @@ class PollingService : Service() {
         }
 
         fun pollNow(context: Context) {
-            context.startService(
-                Intent(context, PollingService::class.java).apply { action = ACTION_POLL_NOW }
-            )
+            try {
+                context.startService(
+                    Intent(context, PollingService::class.java).apply { action = ACTION_POLL_NOW }
+                )
+            } catch (e: Exception) {
+                // Android 8+ 백그라운드 서비스 시작 제한(FCM 우선순위 강등 등) — 크래시 대신 기록만 남긴다.
+                AppLogger.log("pollNow 시작 불가: ${e::class.simpleName} ${e.message}", "PollingService")
+            }
         }
     }
 
@@ -115,7 +123,14 @@ class PollingService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_POLL_NOW -> {
-                dataCollector?.let { scope.launch { it.pollOnce() } }
+                if (collectingJob?.isActive == true && dataCollector != null) {
+                    dataCollector?.let { scope.launch { it.pollOnce() } }
+                } else {
+                    // 프로세스가 백그라운드에서 종료된 뒤 silent push로 깨어난 경우(dataCollector == null):
+                    // 아무 것도 하지 않으면 사용자가 앱을 열 때까지 '꺼짐' 상태로 남으므로
+                    // 포그라운드로 다시 올리고 수집을 재개한다.
+                    reviveFromBackground()
+                }
             }
         }
         return START_STICKY
@@ -129,6 +144,30 @@ class PollingService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    // MARK: - 백그라운드 재기동
+
+    /**
+     * FCM silent push로 깨어났지만 서비스가 수집 중이 아닐 때(프로세스가 새로 뜬 경우 등)
+     * 포그라운드로 다시 승격하고 폴링을 재개한다.
+     */
+    private fun reviveFromBackground() {
+        try {
+            val notification = buildNotification(null, null)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                // Android 14+ 백그라운드에서는 location(while-in-use 권한) 타입까지 승격하면
+                // SecurityException이 날 수 있어 dataSync 타입만으로 포그라운드에 올린다.
+                ServiceCompat.startForeground(
+                    this, NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                )
+            } else {
+                startForeground(NOTIF_ID, notification)
+            }
+            startCollecting()
+        } catch (e: Exception) {
+            AppLogger.log("pollNow 재기동 실패: ${e::class.simpleName} ${e.message}", "PollingService")
+        }
+    }
 
     // MARK: - 폴링 시작
 

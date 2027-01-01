@@ -180,3 +180,11 @@
 - v0.6.16에서 Doze 대응으로 넣은 `_error != null → 30초` 규칙이 모든 에러에 적용되어, 1008 상태에서 6일간 2,684회(하루 최대 1,143회, 30~31초 간격) tbox 웨이크 요청이 나갔다. 그 사이 로그 256KB가 동일 오류 한 줄로 채워져 제보 로그가 분석 불가가 됐다.
 - 수정: `PollRetryPolicy`로 실패를 NETWORK / SERVER / CONTROL_TIMEOUT / DATA_NOT_READY로 나눠, 네트워크·soc=0만 30초 재시도하고 서버 거부(1008)·ControlTimeout은 정상 폴링 간격을 지킨다. 같은 실패 로그는 1회차와 10회마다만 남긴다.
 - iOS는 원래 에러 시에도 주차 간격을 유지해 이 문제가 없다 — 두 플랫폼 재시도 정책이 다르다는 점을 항상 함께 볼 것.
+
+## Android silent push는 서비스가 수집 중이 아닐 때도 폴링을 되살릴 수 있어야 한다 (#42·#43~#48)
+- 제보 #42·#43~#48(0.6.29) 로그에서 `PollingService 시작`이 반복되고 몇 시간씩 로그가 완전히 끊긴 구간이 나왔다(#42 4회 23.9h, 기기 B 12회 58.6h). 앱이 살아 있을 때는 5분 경계에 FCM push로 폴링되므로 push는 정상 수신이었다.
+- 원인: 프로세스가 죽어 `dataCollector == null`인 상태에서 FCM silent push가 `ACTION_POLL_NOW`로 서비스를 깨워도 `dataCollector?.let { pollOnce() }`만 실행해 아무 일도 하지 않았다. 포그라운드 승격도 수집 재개도 없어 사용자가 앱을 열 때까지 '꺼짐' 상태로 남는다.
+- iOS는 같은 silent push 핸들러(`AppDelegate.didReceiveRemoteNotification` → `BackgroundTaskManager.handleRefresh`)가 매번 새 SessionDetector로 폴링해 이 문제가 없다 — wake-up 경로는 양 플랫폼을 대조할 것.
+- 수정: `ACTION_POLL_NOW`에서 수집 중이 아니면 `startForeground`로 재승격 후 `startCollecting()`. Android 14+ 백그라운드에서는 location(while-in-use) 포함 manifest 타입으로 승격하면 SecurityException이 날 수 있어 `FOREGROUND_SERVICE_TYPE_DATA_SYNC`만으로 승격한다(high-priority FCM은 Android 12+ FGS 시작 제한 예외).
+- 진단 보강: 전역 `UncaughtExceptionHandler`가 없어 크래시가 나도 AppLogger에 남지 않았다. `BydStatsApp`에서 크래시 스택을 `FATAL`로 파일에 동기 기록하고, 프로세스 시작 로그를 남긴다.
+- 일시 오류 UX: BYD 게이트웨이가 HTML 오류 페이지를 돌려주면 `SerializationException` 원문(`l Unexpected JSON token ...`)이 오류 카드·알림에 그대로 노출됐다. `pollErrorMessage()`로 안내 문구로 바꾸고, FCM이 촉발한 pollOnce 실패는 30초 재시도로 다음 폴링을 앞당긴다.
