@@ -11,6 +11,7 @@ import com.ggpark.bydstats.model.withDrivingResolved
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.SerializationException
 import java.net.UnknownHostException
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -60,23 +61,40 @@ class DataCollector(
         scope.cancel()
     }
 
-    /** FCM silent push 수신 시 즉시 1회 폴링 */
-    suspend fun pollOnce() = doPoll()
+    /** FCM silent push 수신 시 즉시 1회 폴링. 일시 오류로 실패하면 다음 정규 주기를 기다리지 않고 30초 뒤로 재예약한다. */
+    suspend fun pollOnce() {
+        val ran = doPoll()
+        if (ran && lastFailure != null) rescheduleAfterQuickPollFailure()
+    }
+
+    private fun normalIntervalMs(): Long {
+        val status = _currentStatus.value
+        return when {
+            status?.isDriving == true  -> 60_000L
+            status?.isCharging == true -> 120_000L
+            else                        -> getParkingIntervalMs()
+        }
+    }
 
     private fun scheduleNextPoll() {
         pollingJob?.cancel()
         pollingJob = scope.launch {
             doPoll()
-            val normalInterval = run {
-                val status = _currentStatus.value
-                when {
-                    status?.isDriving == true  -> 60_000L
-                    status?.isCharging == true -> 120_000L
-                    else                        -> getParkingIntervalMs()
-                }
-            }
             // 네트워크성 장애만 30초 후 재시도, 서버 거부(1008 등)는 정상 간격 유지
-            delay(PollRetryPolicy.delayMs(lastFailure, normalInterval))
+            delay(PollRetryPolicy.delayMs(lastFailure, normalIntervalMs()))
+            if (isActive) scheduleNextPoll()
+        }
+    }
+
+    /**
+     * push로 즉시 폴링했는데 일시 오류로 실패한 경우, 이미 예약된 정규 주기(예: 주차 5분)를
+     * 기다리지 않고 30초 재시도 정책으로 다음 폴링을 앞당긴다.
+     */
+    private fun rescheduleAfterQuickPollFailure() {
+        if (pollingJob?.isActive != true) return
+        pollingJob?.cancel()
+        pollingJob = scope.launch {
+            delay(PollRetryPolicy.delayMs(lastFailure, normalIntervalMs()))
             if (isActive) scheduleNextPoll()
         }
     }
@@ -100,9 +118,9 @@ class DataCollector(
         failureCount = 0
     }
 
-    private suspend fun doPoll() {
-        if (!isPolling.compareAndSet(false, true)) return
-        val v = vin ?: run { isPolling.set(false); return }
+    private suspend fun doPoll(): Boolean {
+        if (!isPolling.compareAndSet(false, true)) return false
+        val v = vin ?: run { isPolling.set(false); return false }
         try {
             var status = apiClient.fetchVehicleStatus(v)
 
@@ -117,7 +135,7 @@ class DataCollector(
                 } else if (_currentStatus.value == null) {
                     _error.value = "차량 데이터 준비 중…"
                 }
-                return
+                return true
             }
             socZeroCount = 0
 
@@ -196,9 +214,22 @@ class DataCollector(
                 PollRetryPolicy.failureOf(e),
                 "poll error: ${e::class.simpleName} ${e.message}",
             )
-            _error.value = "오류: ${e.message ?: "알 수 없는 오류"}"
+            _error.value = pollErrorMessage(e)
         } finally {
             isPolling.set(false)
         }
+        return true
     }
 }
+
+/**
+ * 화면·알림에 보여 줄 폴링 오류 문구.
+ * BYD 게이트웨이가 JSON 대신 HTML 오류 페이지를 돌려주는 등 응답 형식 오류는
+ * 직렬화 라이브러리의 원문 예외 문구 대신 안내 문구로 바꾼다(로그에는 원문이 남는다).
+ */
+internal fun pollErrorMessage(e: Exception): String =
+    if (e is SerializationException) {
+        "BYD 서버 응답 오류 — 잠시 후 자동으로 다시 시도합니다"
+    } else {
+        "오류: ${e.message ?: "알 수 없는 오류"}"
+    }

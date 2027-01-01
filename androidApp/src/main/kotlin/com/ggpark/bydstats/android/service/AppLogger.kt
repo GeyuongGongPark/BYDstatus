@@ -73,6 +73,21 @@ object AppLogger {
         scope.launch { target.append(line) }
     }
 
+    /**
+     * 처리되지 않은 예외(크래시)를 파일에 즉시 기록한다.
+     * 프로세스가 곧 죽으므로 비동기 큐가 아니라 호출 스레드에서 바로 append 한다.
+     */
+    fun logCrash(threadName: String?, throwable: Throwable) {
+        val entry = LogEntry(
+            tag = "FATAL",
+            message = "uncaught exception (thread=${threadName ?: "?"}): ${throwable.javaClass.name}: ${throwable.message}\n" +
+                throwable.stackTraceToString(),
+        )
+        _entries.update { (it + entry).takeLast(MAX_ENTRIES) }
+        android.util.Log.e("FATAL", entry.message)
+        writer?.append(entry.formatted + "\n")
+    }
+
     fun clear() {
         _entries.value = emptyList()
         val target = writer ?: return
